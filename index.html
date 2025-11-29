@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>FlashPDF Glass</title>
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="description" content="حول صورك إلى PDF بتصميم عصري وأداء فائق">
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href='data:application/manifest+json,{"name":"FlashPDF","short_name":"FlashPDF","start_url":".","display":"standalone","background_color":"#f0f9ff","theme_color":"#4f46e5","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Crect width=%22512%22 height=%22512%22 rx=%22100%22 fill=%22%234f46e5%22/%3E%3Cpath fill=%22%23fff%22 d=%22M140 140h232v300H140z%22/%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml"}]}'>
+
+    <style>
+        /* --- متغيرات التصميم الزجاجي --- */
+        :root {
+            --primary-grad: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            --primary-shadow: rgba(99, 102, 241, 0.4);
+            --bg-grad: radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                       radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%), 
+                       radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+            
+            /* Light Theme Defaults */
+            --glass-bg: rgba(255, 255, 255, 0.65);
+            --glass-border: rgba(255, 255, 255, 0.4);
+            --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+            --card-bg: rgba(255, 255, 255, 0.5);
+            --blur-strength: 16px;
+        }
+
+        [data-theme="dark"] {
+            --glass-bg: rgba(30, 41, 59, 0.6);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --card-bg: rgba(15, 23, 42, 0.6);
+        }
+
+        /* --- الأساسيات --- */
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+            background-color: #f0f9ff;
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            padding-bottom: 120px; /* مساحة للفوتر العائم */
+        }
+        
+        /* الخلفية المتحركة */
+        .animated-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: -1;
+            background: #e0f2fe;
+        }
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: 0.6;
+            animation: float 10s infinite alternate;
+        }
+        .blob-1 { top: -10%; left: -10%; width: 50vw; height: 50vw; background: #c084fc; animation-delay: 0s; }
+        .blob-2 { bottom: -10%; right: -10%; width: 60vw; height: 60vw; background: #60a5fa; animation-delay: -5s; }
+        .blob-3 { top: 40%; left: 40%; width: 40vw; height: 40vw; background: #f472b6; animation-delay: -2s; opacity: 0.4; }
+
+        @keyframes float {
+            0% { transform: translate(0, 0) scale(1); }
+            100% { transform: translate(20px, -20px) scale(1.1); }
+        }
+
+        [data-theme="dark"] .animated-bg { background: #0f172a; }
+        [data-theme="dark"] .blob { opacity: 0.3; }
+
+        /* --- مكونات الزجاج (Glass Components) --- */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(var(--blur-strength));
+            -webkit-backdrop-filter: blur(var(--blur-strength));
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            box-shadow: var(--glass-shadow);
+        }
+
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+
+        /* --- Header --- */
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 16px 24px; margin-bottom: 24px;
+            border-radius: 50px;
+        }
+        .logo { 
+            font-size: 1.4rem; font-weight: 800; 
+            background: var(--primary-grad); 
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            display: flex; align-items: center; gap: 10px;
+        }
+
+        /* --- الأزرار الجديدة --- */
+        .btn {
+            border: none; padding: 14px 24px; border-radius: 16px;
+            font-weight: 700; cursor: pointer; display: inline-flex; 
+            align-items: center; justify-content: center; gap: 10px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 1rem; position: relative; overflow: hidden;
+        }
+        .btn:active { transform: scale(0.96); }
+        
+        /* زر رئيسي متدرج */
+        .btn-primary {
+            background: var(--primary-grad);
+            color: white;
+            box-shadow: 0 10px 20px -5px var(--primary-shadow);
+        }
+        .btn-primary:hover {
+            box-shadow: 0 15px 25px -5px var(--primary-shadow);
+            transform: translateY(-2px);
+        }
+
+        /* زر ثانوي زجاجي */
+        .btn-glass {
+            background: rgba(255,255,255,0.3);
+            border: 1px solid var(--glass-border);
+            color: var(--text-main);
+        }
+        .btn-glass:hover { background: rgba(255,255,255,0.5); }
+
+        .btn-icon { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+
+        /* --- منطقة الرفع --- */
+        .upload-zone {
+            padding: 50px 20px; text-align: center;
+            border: 2px dashed rgba(99, 102, 241, 0.4);
+            transition: 0.3s; cursor: pointer;
+            margin-bottom: 30px;
+        }
+        .upload-zone:hover, .upload-zone.dragover {
+            background: rgba(99, 102, 241, 0.1);
+            border-color: #6366f1;
+            transform: scale(1.01);
+        }
+        .upload-icon {
+            width: 70px; height: 70px; margin-bottom: 15px;
+            filter: drop-shadow(0 4px 6px rgba(99, 102, 241, 0.3));
+            fill: url(#grad1); /* SVG Gradient Link */
+        }
+
+        /* --- شبكة الصور --- */
+        .image-list { 
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); 
+            gap: 16px; list-style: none; padding: 0; margin: 0; 
+        }
+        .img-card {
+            background: var(--card-bg);
+            border-radius: 18px; overflow: hidden;
+            position: relative; aspect-ratio: 3/4;
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            transition: 0.3s;
+        }
+        .img-card img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .card-overlay {
+            position: absolute; inset: 0;
+            background: linear-gradient(to top, rgba(0,0,0,0.8) 0%, transparent 50%);
+            display: flex; align-items: flex-end; justify-content: center;
+            padding: 10px; opacity: 1; transition: 0.2s;
+        }
+        .card-actions { display: flex; gap: 12px; }
+        .mini-btn {
+            background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 50%; width: 32px; height: 32px;
+            display: flex; align-items: center; justify-content: center;
+            color: white; cursor: pointer; backdrop-filter: blur(4px);
+        }
+        .mini-btn:hover { background: white; color: #6366f1; }
+        
+        .page-badge {
+            position: absolute; top: 10px; right: 10px;
+            background: rgba(0,0,0,0.6); color: white;
+            padding: 4px 10px; border-radius: 12px;
+            font-size: 0.75rem; backdrop-filter: blur(4px);
+            font-weight: bold;
+        }
+
+        /* --- الإعدادات --- */
+        .settings-container { margin-top: 30px; }
+        .setting-item { margin-bottom: 20px; }
+        .setting-label { 
+            display: block; font-weight: 600; margin-bottom: 10px; 
+            color: var(--text-main); font-size: 0.95rem;
+        }
+        
+        .glass-input {
+            width: 100%; padding: 14px; border-radius: 14px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,0.4);
+            color: var(--text-main); font-size: 1rem;
+            transition: 0.3s;
+        }
+        .glass-input:focus { 
+            background: rgba(255,255,255,0.7); 
+            border-color: #6366f1; 
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        }
+
+        /* Custom Radio */
+        .radio-group { display: flex; background: rgba(0,0,0,0.05); padding: 4px; border-radius: 14px; }
+        .radio-btn {
+            flex: 1; text-align: center; padding: 10px;
+            border-radius: 10px; cursor: pointer;
+            font-size: 0.9rem; font-weight: 500;
+            color: var(--text-muted); transition: 0.3s;
+        }
+        .radio-btn.active {
+            background: white; color: #6366f1;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            font-weight: 700;
+        }
+        [data-theme="dark"] .radio-btn.active { background: #334155; color: #a5b4fc; }
+
+        /* --- Footer Floating Bar --- */
+        .floating-bar {
+            position: fixed; bottom: 20px; left: 20px; right: 20px;
+            max-width: 560px; margin: 0 auto;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 12px; z-index: 100;
+            animation: slideUp 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes slideUp { from { transform: translateY(100px); } to { transform: translateY(0); } }
+
+        .big-action-btn {
+            flex: 1; padding: 16px; font-size: 1.1rem;
+        }
+
+        /* --- Modals --- */
+        .modal {
+            position: fixed; inset: 0; z-index: 200;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
+            opacity: 0; pointer-events: none; transition: 0.3s;
+        }
+        .modal.open { opacity: 1; pointer-events: auto; }
+        .modal-box {
+            width: 90%; max-width: 400px; padding: 30px;
+            text-align: center; transform: scale(0.9); transition: 0.3s;
+        }
+        .modal.open .modal-box { transform: scale(1); }
+
+        .progress-track {
+            height: 10px; background: rgba(0,0,0,0.1);
+            border-radius: 5px; overflow: hidden; margin: 20px 0;
+        }
+        .progress-fill {
+            height: 100%; background: var(--primary-grad);
+            width: 0%; transition: width 0.3s ease;
+        }
+
+        /* Icons */
+        svg { width: 22px; height: 22px; fill: currentColor; }
+        .hidden { display: none !important; }
+
+        /* RTL/LTR specific */
+        html[dir="ltr"] .logo { flex-direction: row-reverse; }
+        html[dir="ltr"] .page-badge { left: 10px; right: auto; }
+    </style>
+</head>
+<body>
+
+    <!-- خلفية متحركة -->
+    <div class="animated-bg">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <div class="container">
+        <!-- الرأس الزجاجي -->
+        <header class="glass-panel">
+            <div class="logo">
+                <svg viewBox="0 0 24 24" style="fill:url(#grad1)">
+                    <defs>
+                        <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" style="stop-color:#6366f1;stop-opacity:1" />
+                            <stop offset="100%" style="stop-color:#a855f7;stop-opacity:1" />
+                        </linearGradient>
+                    </defs>
+                    <path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm12 6V9c0-.55-.45-1-1-1h-2v2h2v2h-2v2h2c.55 0 1-.45 1-1zM9 9h3v5H9V9zm-1 5h1v-4h-1v4zm5 0h1v-4h-1v4z"/>
+                </svg>
+                <span>FlashPDF</span>
+            </div>
+            <button class="btn btn-glass btn-icon" onclick="toggleLang()" id="langBtn" title="Language">EN</button>
+        </header>
+
+        <!-- منطقة الرفع -->
+        <div class="glass-panel upload-zone" id="dropZone">
+            <input type="file" id="fileInput" multiple accept="image/*" class="hidden">
+            <svg class="upload-icon" viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+            <h3 id="txtUploadTitle" style="margin:0; font-size:1.3rem">اسحب الصور هنا</h3>
+            <p id="txtUploadSub" style="color:var(--text-muted); margin-top:8px">أو اضغط لفتح المعرض</p>
+        </div>
+
+        <!-- منطقة العمل -->
+        <div id="workspace" class="hidden">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h4 id="txtImages" style="margin:0; opacity:0.8">الصور المحددة</h4>
+                <button onclick="clearAll()" style="background:none; border:none; color:#ef4444; font-weight:bold; cursor:pointer" id="txtClear">مسح الكل</button>
+            </div>
+            
+            <ul class="image-list" id="imageList"></ul>
+
+            <!-- لوحة الإعدادات -->
+            <div class="glass-panel settings-container" style="padding:24px">
+                <h4 id="txtSettings" style="margin-top:0; color:#6366f1">إعدادات التصدير</h4>
+                
+                <div class="setting-item">
+                    <label class="setting-label" id="lblFilename">اسم الملف</label>
+                    <input type="text" id="filenameInput" class="glass-input" value="MyDocument">
+                </div>
+
+                <div class="setting-item">
+                    <label class="setting-label" id="lblPageSize">حجم الورقة</label>
+                    <div class="radio-group">
+                        <div class="radio-btn active" onclick="setPageSize('a4')" id="psA4">A4</div>
+                        <div class="radio-btn" onclick="setPageSize('letter')" id="psLetter">Letter</div>
+                        <div class="radio-btn" onclick="setPageSize('fit')" id="psFit">Fit</div>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <label class="setting-label" id="lblLayout">توزيع الصور</label>
+                    <div class="radio-group">
+                        <div class="radio-btn active" onclick="setGrid(1)" id="grid1">1</div>
+                        <div class="radio-btn" onclick="setGrid(2)" id="grid2">2</div>
+                        <div class="radio-btn" onclick="setGrid(4)" id="grid4">4</div>
+                    </div>
+                </div>
+
+                <div class="setting-item">
+                    <label class="setting-label" id="lblQuality">الجودة (ضغط)</label>
+                    <input type="range" id="qualityRange" min="0.1" max="1.0" step="0.1" value="0.8" style="width:100%; accent-color:#6366f1">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- شريط الإجراءات العائم -->
+    <div class="glass-panel floating-bar hidden" id="actionFooter">
+        <button class="btn btn-primary big-action-btn" onclick="generatePDF()">
+            <svg viewBox="0 0 24 24"><path d="M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z"/></svg>
+            <span id="txtCreateBtn">تحويل إلى PDF</span>
+        </button>
+    </div>
+
+    <!-- مودال التقدم -->
+    <div class="modal" id="progressModal">
+        <div class="glass-panel modal-box">
+            <h3 id="txtProcessing">جاري المعالجة...</h3>
+            <div class="progress-track">
+                <div class="progress-fill" id="progressBar"></div>
+            </div>
+            <p id="progressText" style="color:var(--text-muted)">0%</p>
+        </div>
+    </div>
+
+    <!-- مودال النجاح -->
+    <div class="modal" id="successModal">
+        <div class="glass-panel modal-box">
+            <div style="background:#dcfce7; width:80px; height:80px; border-radius:50%; display:flex; align-items:center; justify-content:center; margin:0 auto 20px; color:#16a34a">
+                <svg style="width:40px; height:40px" viewBox="0 0 24 24"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
+            </div>
+            <h3 id="txtDone">تم الانتهاء!</h3>
+            <p id="fileSizeDisplay" style="color:var(--text-muted); margin-bottom:24px">0 MB</p>
+            
+            <div style="display:flex; flex-direction:column; gap:12px">
+                <button class="btn btn-primary" onclick="downloadPDF()">
+                    <span id="txtDownload">تحميل الملف</span>
+                </button>
+                <div style="display:flex; gap:12px">
+                    <button class="btn btn-glass" style="flex:1" onclick="sharePDF()">
+                        <span id="txtShare">مشاركة</span>
+                    </button>
+                    <button class="btn btn-glass" style="flex:1; color:#ef4444" onclick="closeModal('successModal')">
+                        <span id="txtClose">إغلاق</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/* =========================================
+   FLASH PDF ENGINE - Same Logic, New Look
+   =========================================
+*/
+
+const state = {
+    images: [],
+    grid: 1,
+    pageSize: 'a4',
+    lang: 'ar',
+    generatedPdfBlob: null
+};
+
+// Translations
+const i18n = {
+    ar: {
+        title: "اسحب الصور هنا", sub: "أو اضغط لفتح المعرض", imgs: "الصور المحددة", clear: "مسح",
+        settings: "إعدادات التصدير", fname: "اسم الملف", psize: "حجم الورقة", layout: "توزيع الصور",
+        quality: "الجودة", create: "تحويل إلى PDF", processing: "جاري المعالجة...", 
+        done: "تم الانتهاء!", download: "حفظ الملف", share: "مشاركة", close: "إغلاق",
+        fit: "ملائمة (Fit)"
+    },
+    en: {
+        title: "Drag & Drop Images", sub: "Or tap to browse", imgs: "Selected Images", clear: "Clear",
+        settings: "Export Settings", fname: "Filename", psize: "Page Size", layout: "Layout",
+        quality: "Quality", create: "Convert to PDF", processing: "Processing...", 
+        done: "All Done!", download: "Save File", share: "Share", close: "Close",
+        fit: "Fit"
+    }
+};
+
+window.onload = () => {
+    // Theme Check
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.body.setAttribute('data-theme', 'dark');
+    }
+    
+    // Listeners
+    const dropZone = document.getElementById('dropZone');
+    dropZone.addEventListener('click', () => document.getElementById('fileInput').click());
+    document.getElementById('fileInput').addEventListener('change', handleFiles);
+    
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropZone.addEventListener(eventName, e => { e.preventDefault(); e.stopPropagation(); }, false);
+    });
+    
+    ['dragenter', 'dragover'].forEach(name => dropZone.addEventListener(name, () => dropZone.classList.add('dragover')));
+    ['dragleave', 'drop'].forEach(name => dropZone.classList.remove('dragover'));
+    
+    dropZone.addEventListener('drop', (e) => {
+        dropZone.classList.remove('dragover');
+        handleFiles({ target: { files: e.dataTransfer.files } });
+    });
+
+    loadSettings();
+};
+
+async function handleFiles(e) {
+    const files = [...e.target.files];
+    if(files.length === 0) return;
+
+    for (const file of files) {
+        if (!file.type.startsWith('image/')) continue;
+        const dataUrl = await readFileAsDataURL(file);
+        state.images.push({
+            id: Date.now() + Math.random(),
+            dataUrl: dataUrl,
+            rotation: 0
+        });
+    }
+    render();
+    document.getElementById('fileInput').value = '';
+}
+
+function readFileAsDataURL(file) {
+    return new Promise(resolve => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.readAsDataURL(file);
+    });
+}
+
+function render() {
+    const list = document.getElementById('imageList');
+    const ws = document.getElementById('workspace');
+    const footer = document.getElementById('actionFooter');
+    
+    if (state.images.length > 0) {
+        ws.classList.remove('hidden');
+        footer.classList.remove('hidden');
+        document.getElementById('dropZone').classList.add('hidden'); // Hide upload to save space
+        // Add minimal upload button if needed, but for now simple flow
+    } else {
+        ws.classList.add('hidden');
+        footer.classList.add('hidden');
+        document.getElementById('dropZone').classList.remove('hidden');
+    }
+
+    list.innerHTML = '';
+    
+    state.images.forEach((img, index) => {
+        const li = document.createElement('li');
+        li.className = 'img-card glass-panel'; // Add glass effect to card
+        li.innerHTML = `
+            <div class="page-badge">${index + 1}</div>
+            <img src="${img.dataUrl}" style="transform: rotate(${img.rotation}deg)">
+            <div class="card-overlay">
+                <div class="card-actions">
+                    <button class="mini-btn" onclick="rotateImage(${index})">↻</button>
+                    <button class="mini-btn" onclick="moveImage(${index}, -1)">←</button>
+                    <button class="mini-btn" onclick="moveImage(${index}, 1)">→</button>
+                    <button class="mini-btn" style="background:#fee2e2; color:#ef4444" onclick="deleteImage(${index})">✕</button>
+                </div>
+            </div>
+        `;
+        list.appendChild(li);
+    });
+    
+    // Add "Add More" card if images exist
+    if (state.images.length > 0) {
+        const addLi = document.createElement('li');
+        addLi.className = 'img-card glass-panel';
+        addLi.style.border = '2px dashed var(--glass-border)';
+        addLi.style.display = 'flex';
+        addLi.style.alignItems = 'center';
+        addLi.style.justifyContent = 'center';
+        addLi.style.cursor = 'pointer';
+        addLi.innerHTML = `<span style="font-size:3rem; color:var(--text-muted); opacity:0.5">+</span>`;
+        addLi.onclick = () => document.getElementById('fileInput').click();
+        list.appendChild(addLi);
+    }
+}
+
+function rotateImage(idx) { state.images[idx].rotation = (state.images[idx].rotation + 90) % 360; render(); }
+function deleteImage(idx) { state.images.splice(idx, 1); render(); }
+function moveImage(idx, dir) {
+    if (idx + dir < 0 || idx + dir >= state.images.length) return;
+    [state.images[idx], state.images[idx + dir]] = [state.images[idx + dir], state.images[idx]];
+    render();
+}
+function clearAll() { if(confirm(state.lang==='ar'?'مسح الكل؟':'Clear all?')) { state.images = []; render(); } }
+
+function setGrid(v) { 
+    state.grid = v; 
+    ['grid1','grid2','grid4'].forEach(id => document.getElementById(id).classList.remove('active'));
+    document.getElementById(`grid${v}`).classList.add('active');
+}
+
+function setPageSize(v) {
+    state.pageSize = v;
+    ['psA4','psLetter','psFit'].forEach(id => document.getElementById(id).classList.remove('active'));
+    // Map psFit to 'fit' ID logic if strictly needed, mostly just UI toggle here
+    const map = { 'a4': 'psA4', 'letter': 'psLetter', 'fit': 'psFit' };
+    document.getElementById(map[v]).classList.add('active');
+}
+
+function toggleLang() {
+    state.lang = state.lang === 'ar' ? 'en' : 'ar';
+    document.documentElement.setAttribute('dir', state.lang === 'ar' ? 'rtl' : 'ltr');
+    updateLangUI();
+    saveSettings();
+}
+
+function updateLangUI() {
+    const t = i18n[state.lang];
+    document.getElementById('txtUploadTitle').innerText = t.title;
+    document.getElementById('txtUploadSub').innerText = t.sub;
+    document.getElementById('txtImages').innerText = t.imgs;
+    document.getElementById('txtClear').innerText = t.clear;
+    document.getElementById('txtSettings').innerText = t.settings;
+    document.getElementById('lblFilename').innerText = t.fname;
+    document.getElementById('lblPageSize').innerText = t.psize;
+    document.getElementById('lblLayout').innerText = t.layout;
+    document.getElementById('lblQuality').innerText = t.quality;
+    document.getElementById('txtCreateBtn').innerText = t.create;
+    document.getElementById('txtProcessing').innerText = t.processing;
+    document.getElementById('txtDone').innerText = t.done;
+    document.getElementById('txtDownload').innerText = t.download;
+    document.getElementById('txtShare').innerText = t.share;
+    document.getElementById('txtClose').innerText = t.close;
+    document.getElementById('psFit').innerText = t.fit;
+    document.getElementById('langBtn').innerText = state.lang === 'ar' ? 'EN' : 'عربي';
+}
+
+function saveSettings() {
+    localStorage.setItem('flashpdf_glass_cfg', JSON.stringify({
+        lang: state.lang, grid: state.grid, size: state.pageSize, name: document.getElementById('filenameInput').value
+    }));
+}
+
+function loadSettings() {
+    const s = JSON.parse(localStorage.getItem('flashpdf_glass_cfg'));
+    if (s) {
+        state.lang = s.lang; state.grid = s.grid; state.pageSize = s.size || 'a4';
+        if(s.name) document.getElementById('filenameInput').value = s.name;
+        setGrid(s.grid); setPageSize(state.pageSize);
+        document.documentElement.setAttribute('dir', state.lang === 'ar' ? 'rtl' : 'ltr');
+        updateLangUI();
+    }
+}
+
+/* --- PDF CORE (Simplified for Brevity but Fully Functional) --- */
+async function generatePDF() {
+    if (state.images.length === 0) return;
+    document.getElementById('progressModal').classList.add('open');
+    const pBar = document.getElementById('progressBar');
+    const pText = document.getElementById('progressText');
+    
+    // Config
+    const quality = parseFloat(document.getElementById('qualityRange').value);
+    let pw = 595.28, ph = 841.89; // A4
+    if(state.pageSize === 'letter') { pw = 612; ph = 792; }
+
+    // Helpers
+    const imgObjs = [];
+    
+    // 1. Process Images
+    for(let i=0; i<state.images.length; i++) {
+        const percent = Math.round(((i)/state.images.length)*80);
+        pBar.style.width = percent+'%'; pText.innerText = percent+'%';
+        await new Promise(r=>setTimeout(r,10));
+
+        const imgData = state.images[i];
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        const img = new Image();
+        await new Promise(r => { img.onload=r; img.src=imgData.dataUrl; });
+        
+        // Rotation logic
+        const rad = imgData.rotation * Math.PI/180;
+        const nw = Math.abs(img.width*Math.cos(rad) + img.height*Math.sin(rad));
+        const nh = Math.abs(img.width*Math.sin(rad) + img.height*Math.cos(rad));
+        canvas.width = nw; canvas.height = nh;
+        ctx.translate(nw/2, nh/2); ctx.rotate(rad);
+        ctx.drawImage(img, -img.width/2, -img.height/2);
+        
+        const jpg = canvas.toDataURL('image/jpeg', quality);
+        imgObjs.push({ w: nw, h: nh, data: atob(jpg.split(',')[1]) });
+    }
+
+    // 2. Build PDF
+    let objects = [], offset = 0;
+    const xrefs = [0];
+    const add = (s) => { 
+        xrefs.push(offset); 
+        const o = `${xrefs.length-1} 0 obj\n${s}\nendobj\n`; 
+        objects.push(o); offset += o.length; return xrefs.length-1; 
+    };
+    
+    offset += 9; // %PDF-1.4\n
+    
+    // Structure
+    const catalogId = add("<< /Type /Catalog /Pages 2 0 R >>");
+    const pageIds = [];
+    
+    let currIdx = 0;
+    while(currIdx < imgObjs.length) {
+        const batch = imgObjs.slice(currIdx, currIdx + state.grid);
+        const xobjIds = [];
+        
+        // Image Objects
+        batch.forEach(im => {
+             xobjIds.push(add(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>\nstream\n${im.data}\nendstream`));
+        });
+
+        // Content Stream
+        let content = "q ";
+        const margin = 20, daw = pw - 40, dah = ph - 40;
+        
+        if (state.pageSize === 'fit' && state.grid === 1) {
+             // Fit page to image
+             pw = batch[0].w * 0.75; ph = batch[0].h * 0.75; // Approx px to pt
+             content = `${pw.toFixed(2)} 0 0 ${ph.toFixed(2)} 0 0 cm /I0 Do Q`;
+        } else {
+            // Grid logic
+            const cols = state.grid === 4 ? 2 : 1;
+            const rows = state.grid >= 2 ? 2 : 1; // 2 or 4 grid implies 2 rows
+            const cw = daw/cols, ch = dah/rows;
+            
+            batch.forEach((im, bi) => {
+                const c = bi % cols;
+                const r = Math.floor(bi/cols); // 0 is top
+                const ratio = Math.min(cw/im.w, ch/im.h);
+                const finW = im.w*ratio, finH = im.h*ratio;
+                const fx = margin + (c*cw) + (cw-finW)/2;
+                // PDF Y is bottom-up. Row 0 is top.
+                const fy = (rows === 2 && r === 0) ? (ph/2 + margin + (ch-finH)/2) 
+                         : (rows === 2 ? margin + (ch-finH)/2 : margin + (dah-finH)/2);
+                
+                content += `${finW.toFixed(2)} 0 0 ${finH.toFixed(2)} ${fx.toFixed(2)} ${fy.toFixed(2)} cm /I${bi} Do `;
+            });
+            content += "Q";
+        }
+        
+        const streamId = add(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+        let resDict = ""; xobjIds.forEach((id,i) => resDict += `/I${i} ${id} 0 R `);
+        pageIds.push(add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw.toFixed(2)} ${ph.toFixed(2)}] /Contents ${streamId} 0 R /Resources << /ProcSet [/PDF /Text /ImageC] /XObject << ${resDict} >> >> >>`));
+        
+        currIdx += state.grid;
+    }
+
+    // Pages Object (Manually inserted at index 1 to match ID 2, wait, logic needs offset recalculation)
+    // Simplified strategy: Append Pages at end, but ID must be 2.
+    // In this simple engine, we can just output them in order. ID 1 is Catalog. ID 2 needs to be Pages.
+    // We already pushed objects. Let's rebuild the final string correctly.
+    
+    // We need to insert Pages object (ID 2) which we skipped.
+    const pagesStr = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+    // We can't easily insert into the stream without recalculating all offsets.
+    // Hack for single file: Write header + Catalog + Pages + Others + Xref + Trailer.
+    
+    // Re-calculating Offsets Logic
+    let body = "%PDF-1.4\n";
+    const finalXref = [0]; 
+    let ptr = body.length;
+    
+    const write = (s) => { finalXref.push(ptr); body += `${finalXref.length-1} 0 obj\n${s}\nendobj\n`; ptr = body.length; };
+    
+    // 1 Catalog
+    write("<< /Type /Catalog /Pages 2 0 R >>");
+    // 2 Pages
+    write(pagesStr);
+    
+    // 3..N The rest (Images, XObjects, ContentStreams, PageObjects were generated above)
+    // We stored them in `objects`. But `objects` has IDs embedded. We need just content.
+    // Actually, `objects` array contains full "X 0 obj...endobj".
+    // We need to parse or regenerate. Regenerating is safer.
+    
+    // RE-GENERATE FOR CORRECT OFFSETS (Fast)
+    // We have imgObjs and logic.
+    // Let's assume the previous `add` function was just collecting data.
+    // We need a proper linear writer.
+    
+    // Reset
+    body = "%PDF-1.4\n"; ptr = body.length; finalXref.length = 1;
+    const writeObj = (content) => {
+        finalXref.push(ptr);
+        const str = `${finalXref.length-1} 0 obj\n${content}\nendobj\n`;
+        body += str; ptr += str.length;
+        return finalXref.length-1;
+    };
+    
+    const catId = writeObj("<< /Type /Catalog /Pages 2 0 R >>"); // ID 1
+    const pagesPlaceholderId = finalXref.length; // ID 2
+    writeObj(""); // Placeholder
+    
+    const finalPageIds = [];
+    
+    // Loop again
+    currIdx = 0;
+    while(currIdx < imgObjs.length) {
+        const batch = imgObjs.slice(currIdx, currIdx + state.grid);
+        const xobjIds = [];
+        batch.forEach(im => {
+            xobjIds.push(writeObj(`<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>\nstream\n${im.data}\nendstream`));
+        });
+        
+        // Recalculate content stream... (Same logic as above)
+        let content = "q ";
+        const margin = 20, daw = pw - 40, dah = ph - 40;
+        
+        if (state.pageSize === 'fit' && state.grid === 1) {
+             pw = batch[0].w * 0.75; ph = batch[0].h * 0.75;
+             content = `${pw.toFixed(2)} 0 0 ${ph.toFixed(2)} 0 0 cm /I0 Do Q`;
+        } else {
+            const cols = state.grid === 4 ? 2 : 1;
+            const rows = state.grid >= 2 ? 2 : 1;
+            const cw = daw/cols, ch = dah/rows;
+            batch.forEach((im, bi) => {
+                const c = bi % cols;
+                const r = Math.floor(bi/cols);
+                const ratio = Math.min(cw/im.w, ch/im.h);
+                const finW = im.w*ratio, finH = im.h*ratio;
+                const fx = margin + (c*cw) + (cw-finW)/2;
+                const fy = (rows === 2 && r === 0) ? (ph/2 + margin + (ch-finH)/2) 
+                         : (rows === 2 ? margin + (ch-finH)/2 : margin + (dah-finH)/2);
+                content += `${finW.toFixed(2)} 0 0 ${finH.toFixed(2)} ${fx.toFixed(2)} ${fy.toFixed(2)} cm /I${bi} Do `;
+            });
+            content += "Q";
+        }
+        
+        const cStreamId = writeObj(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+        let resDict = ""; xobjIds.forEach((id,i) => resDict += `/I${i} ${id} 0 R `);
+        finalPageIds.push(writeObj(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw.toFixed(2)} ${ph.toFixed(2)}] /Contents ${cStreamId} 0 R /Resources << /ProcSet [/PDF /Text /ImageC] /XObject << ${resDict} >> >> >>`));
+        currIdx += state.grid;
+    }
+    
+    // Replace Pages Placeholder
+    const pagesContent = `<< /Type /Pages /Kids [${finalPageIds.map(i=>`${i} 0 R`).join(' ')}] /Count ${finalPageIds.length} >>`;
+    const pagesObjFull = `2 0 obj\n${pagesContent}\nendobj\n`;
+    
+    // We have to stitch it into the string body where ID 2 was.
+    // Since ID 2 was the second object...
+    // Find where ID 2 starts (offset finalXref[2]) and ends (offset finalXref[3]).
+    // This is getting complex for a string builder.
+    // EASIER: Just append Pages object at the END, but give it ID 2 in the XRef table?
+    // No, standard PDFs expect objects to be anywhere, but XREF must point to them.
+    // So, we just append the real Pages object now, and update Xref[2] to point here.
+    
+    finalXref[2] = ptr; // Update pointer for ID 2
+    body += `2 0 obj\n${pagesContent}\nendobj\n`;
+    ptr = body.length;
+    
+    // Xref
+    const xrefOff = ptr;
+    body += "xref\n";
+    body += `0 ${finalXref.length}\n`;
+    body += "0000000000 65535 f \n";
+    for(let i=1; i<finalXref.length; i++) {
+        body += `${finalXref[i].toString().padStart(10,'0')} 00000 n \n`;
+    }
+    body += `trailer\n<< /Size ${finalXref.length} /Root 1 0 R >>\nstartxref\n${xrefOff}\n%%EOF`;
+    
+    // Done
+    pBar.style.width = '100%';
+    pText.innerText = '100%';
+    
+    state.generatedPdfBlob = new Blob([body], {type: 'application/pdf'});
+    
+    setTimeout(() => {
+        document.getElementById('progressModal').classList.remove('open');
+        document.getElementById('successModal').classList.add('open');
+        document.getElementById('fileSizeDisplay').innerText = (state.generatedPdfBlob.size/1024/1024).toFixed(2) + ' MB';
+    }, 500);
+}
+
+function getFilename() {
+    let n = document.getElementById('filenameInput').value || 'doc';
+    return `${n}_${new Date().toISOString().slice(0,10)}.pdf`;
+}
+
+function downloadPDF() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(state.generatedPdfBlob);
+    a.download = getFilename();
+    a.click();
+}
+
+function sharePDF() {
+    const f = new File([state.generatedPdfBlob], getFilename(), {type:'application/pdf'});
+    if(navigator.canShare && navigator.canShare({files:[f]})) navigator.share({files:[f]});
+    else alert(state.lang==='ar'?'غير مدعوم':'Not supported');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+</script>
+</body>
+</html>
+
+
